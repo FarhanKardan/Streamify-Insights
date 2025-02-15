@@ -12,6 +12,7 @@ docker-composev -f [docker-compose-file.yml] up -d
 ### Catalog
 * `redpanda console`: **http://localhost:8081**.
 * `kafka ui`: **http://localhost:8082**.
+* `HDFS NameNode UI`: **http://localhost:9870**.
 
 ## Contributing
 Contributions are welcome! Please fork the repository and submit a pull request with your changes.
