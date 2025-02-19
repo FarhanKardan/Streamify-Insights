@@ -7,15 +7,18 @@ services:
     environment:
       - KAFKA_CFG_NODE_ID=1
       - KAFKA_CFG_PROCESS_ROLES=broker,controller
-      - KAFKA_CFG_LISTENERS=PLAINTEXT://:9092,CONTROLLER://:9093
-      - KAFKA_CFG_ADVERTISED_LISTENERS=PLAINTEXT://kafka:9092
+      - KAFKA_CFG_LISTENERS=PLAINTEXT://0.0.0.0:9092,CONTROLLER://:9093,INSIDE://kafka:29092
+      - KAFKA_CFG_ADVERTISED_LISTENERS=PLAINTEXT://127.0.0.1:9092,INSIDE://kafka:29092
       - KAFKA_CFG_CONTROLLER_LISTENER_NAMES=CONTROLLER
-      - KAFKA_CFG_LISTENER_SECURITY_PROTOCOL_MAP=CONTROLLER:PLAINTEXT,PLAINTEXT:PLAINTEXT
-      - KAFKA_CFG_INTER_BROKER_LISTENER_NAME=PLAINTEXT
+      - KAFKA_CFG_LISTENER_SECURITY_PROTOCOL_MAP=CONTROLLER:PLAINTEXT,PLAINTEXT:PLAINTEXT,INSIDE:PLAINTEXT
+      - KAFKA_CFG_INTER_BROKER_LISTENER_NAME=INSIDE
       - KAFKA_CFG_CONTROLLER_QUORUM_VOTERS=1@kafka:9093
       - KAFKA_CFG_LOG_DIRS=/bitnami/kafka/data
+      - KAFKA_LOG4J_LOGGERS=org.apache.kafka=DEBUG
+      - KAFKA_KRAFT_CLUSTER_ID=HRpOkqlJQcKEiefppx6dhg
     volumes:
       - ./data/kafka_data:/bitnami/kafka/data
+    restart: always
 
   redpanda:
     image: redpandadata/console:v2.8.2
@@ -23,9 +26,10 @@ services:
     ports:
       - "127.0.0.1:8081:8080"
     environment:
-      KAFKA_BROKERS: "kafka:9092"
+      KAFKA_BROKERS: "kafka:29092"
     depends_on:
       - kafka
+    restart: always
 
   kafka-ui:
     image: provectuslabs/kafka-ui:v0.7.2
@@ -34,9 +38,10 @@ services:
       - "127.0.0.1:8082:8080"
     environment:
       - KAFKA_CLUSTERS_0_NAME=qdeb-pr2-kafka
-      - KAFKA_CLUSTERS_0_BOOTSTRAP_SERVERS=kafka:9092
+      - KAFKA_CLUSTERS_0_BOOTSTRAP_SERVERS=kafka:29092
     depends_on:
       - kafka
+    restart: always
 
   namenode:
     image: bde2020/hadoop-namenode:2.0.0-hadoop3.2.1-java8
@@ -99,6 +104,24 @@ services:
       - hadoop_historyserver:/hadoop/yarn/timeline
     env_file:
       - ./hadoop.env
+
+  eventsim:
+    image: khoramism/event-generator-eventsim:1.2
+    container_name: eventsim
+    environment:
+      - BOOTSTRAP_SERVERS=kafka:29092
+      - SECURITY_PROTOCOL=PLAINTEXT
+      - SASL_JAAS_CONFIG=''
+      - SASL_MECHANISM=''
+      - CLIENT_DNS_LOOKUP=use_all_dns_ips
+      - SESSION_TIMEOUT_MS=45000
+      - KEY_SERIALIZER=org.apache.kafka.common.serialization.ByteArraySerializer
+      - VALUE_SERIALIZER=org.apache.kafka.common.serialization.ByteArraySerializer
+      - ACKS=all
+    command: ./bin/eventsim -c configs/Guitar-config.json --continuous --from 200 --nusers 4000 -k 1
+    depends_on:
+      - kafka
+    restart: always
 
 volumes:
   hadoop_namenode:
