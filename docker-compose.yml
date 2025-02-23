@@ -16,6 +16,7 @@ services:
       - KAFKA_CFG_LOG_DIRS=/bitnami/kafka/data
       - KAFKA_LOG4J_LOGGERS=org.apache.kafka=DEBUG
       - KAFKA_KRAFT_CLUSTER_ID=HRpOkqlJQcKEiefppx6dhg
+      - KAFKA_CFG_LOG_RETENTION_MS=3500000
     volumes:
       - ./data/kafka_data:/bitnami/kafka/data
     restart: always
