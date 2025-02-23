@@ -2,14 +2,15 @@ from pyspark.sql import SparkSession
 from pyspark.sql.functions import col, from_json, from_unixtime, date_format, hour
 from pyspark.sql.types import StructType, StructField, LongType, StringType, DoubleType, BooleanType, IntegerType
 
+
 spark = SparkSession.builder \
     .appName("KafkaToHDFSParquet") \
     .master("spark://spark-master:7077") \
-    .config("spark.executor.memory", "2g") \
-    .config("spark.executor.cores", "2") \
-    .config("spark.driver.memory", "1g") \
-    .enableHiveSupport() \
-    .getOrCreate()
+    .config("spark.jars.packages", "org.apache.spark:spark-sql-kafka-0-10_2.12:3.5.0")\
+    .config("spark.hadoop.ipc.maximum.data.length", "134217728")\
+    .config("spark.hadoop.fs.defaultFS", "hdfs://namenode:9000")\
+    .getOrCreate() 
+    
 spark.sparkContext.setLogLevel("WARN")
 
 kafka_bootstrap_servers = "kafka:29092"
@@ -20,7 +21,7 @@ kafka_bootstrap_servers = "kafka:29092"
 kafka_df = spark.readStream.format("kafka") \
     .option("kafka.bootstrap.servers", kafka_bootstrap_servers) \
     .option("subscribe", "status_change_events") \
-    .option("startingOffsets", "latest") \
+    .option("startingOffsets", "earliest") \
     .load()
 
 status_change_event_schema = StructType([
@@ -52,11 +53,11 @@ processed_df = parsed_df.withColumn("event_time", from_unixtime((col("ts") / 100
 processed_df = processed_df.withColumn("date", date_format(col("event_time"), "yyyy-MM-dd")) \
                            .withColumn("hour", hour(col("event_time")))
 
-repartitioned_df = processed_df.repartition(500, "date", "hour")
+repartitioned_df = processed_df.repartition("date", "hour")
 
 status_change_events_stream = repartitioned_df.writeStream \
     .format("parquet") \
-    .option("checkpointLocation", "hdfs://namenode:9000/checkpoints/kafka_to_hdfs") \
+    .option("checkpointLocation", "hdfs://namenode:9000/checkpoints/bronze/status_change_events") \
     .option("path", "hdfs://namenode:9000/bronze/events/status_change_events") \
     .partitionBy("date", "hour") \
     .trigger(processingTime="1 minute") \
@@ -67,7 +68,7 @@ status_change_events_stream = repartitioned_df.writeStream \
 kafka_df = spark.readStream.format("kafka") \
     .option("kafka.bootstrap.servers", kafka_bootstrap_servers) \
     .option("subscribe", "page_view_events") \
-    .option("startingOffsets", "latest") \
+    .option("startingOffsets", "earliest") \
     .load()
 
 page_view_event_schema = StructType([
@@ -99,11 +100,11 @@ processed_df = parsed_df.withColumn("event_time", from_unixtime((col("ts") / 100
 processed_df = processed_df.withColumn("date", date_format(col("event_time"), "yyyy-MM-dd")) \
                            .withColumn("hour", hour(col("event_time")))
 
-repartitioned_df = processed_df.repartition(500, "date", "hour")
+repartitioned_df = processed_df.repartition("date", "hour")
 
 page_view_events_stream = repartitioned_df.writeStream \
     .format("parquet") \
-    .option("checkpointLocation", "hdfs://namenode:9000/checkpoints/kafka_to_hdfs") \
+    .option("checkpointLocation", "hdfs://namenode:9000/checkpoints/bronze/page_view_events") \
     .option("path", "hdfs://namenode:9000/bronze/events/page_view_event") \
     .partitionBy("date", "hour") \
     .trigger(processingTime="1 minute") \
@@ -115,7 +116,7 @@ page_view_events_stream = repartitioned_df.writeStream \
 kafka_df = spark.readStream.format("kafka") \
     .option("kafka.bootstrap.servers", kafka_bootstrap_servers) \
     .option("subscribe", "auth_events") \
-    .option("startingOffsets", "latest") \
+    .option("startingOffsets", "earliest") \
     .load()
 
 auth_event_schema = StructType([
@@ -144,11 +145,11 @@ processed_df = parsed_df.withColumn("event_time", from_unixtime((col("ts") / 100
 processed_df = processed_df.withColumn("date", date_format(col("event_time"), "yyyy-MM-dd")) \
                            .withColumn("hour", hour(col("event_time")))
 
-repartitioned_df = processed_df.repartition(500, "date", "hour")
+repartitioned_df = processed_df.repartition("date", "hour")
 
 auth_events_stream = repartitioned_df.writeStream \
     .format("parquet") \
-    .option("checkpointLocation", "hdfs://namenode:9000/checkpoints/kafka_to_hdfs") \
+    .option("checkpointLocation", "hdfs://namenode:9000/checkpoints/bronze/auth_events") \
     .option("path", "hdfs://namenode:9000/bronze/events/auth_events") \
     .partitionBy("date", "hour") \
     .trigger(processingTime="1 minute") \
@@ -159,7 +160,7 @@ auth_events_stream = repartitioned_df.writeStream \
 kafka_df = spark.readStream.format("kafka") \
     .option("kafka.bootstrap.servers", kafka_bootstrap_servers) \
     .option("subscribe", "listen_events") \
-    .option("startingOffsets", "latest") \
+    .option("startingOffsets", "earliest") \
     .load()
 
 listen_event_schema = StructType([
@@ -195,11 +196,11 @@ processed_df = parsed_df.withColumn("event_time", from_unixtime((col("ts") / 100
 processed_df = processed_df.withColumn("date", date_format(col("event_time"), "yyyy-MM-dd")) \
                            .withColumn("hour", hour(col("event_time")))
 
-repartitioned_df = processed_df.repartition(500, "date", "hour")
+repartitioned_df = processed_df.repartition("date", "hour")
 
 listent_event_stream = repartitioned_df.writeStream \
     .format("parquet") \
-    .option("checkpointLocation", "hdfs://namenode:9000/checkpoints/kafka_to_hdfs") \
+    .option("checkpointLocation", "hdfs://namenode:9000/checkpoints/bronze/listen_events") \
     .option("path", "hdfs://namenode:9000/bronze/events/listen_events") \
     .partitionBy("date", "hour") \
     .trigger(processingTime="1 minute") \
